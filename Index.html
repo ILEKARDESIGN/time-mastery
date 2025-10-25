@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#4F46E5">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="description" content="ADHD Time Management System - Complete time mastery for ADHD">
+    <title>ADHD Time Mastery</title>
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="data:application/json;base64,eyJuYW1lIjoiQURIRCBUaW1lIE1hc3RlcnkiLCJzaG9ydF9uYW1lIjoiVGltZSBNYXN0ZXJ5IiwiaWNvbnMiOlt7InNyYyI6ImRhdGE6aW1hZ2Uvc3ZnK3htbCwlM0NzdmclMjB4bWxucyUzRCUyN2h0dHAlM0ElMkYlMkZ3d3cudzMub3JnJTJGMjAwMCUyRnN2ZyUyNyUyMHZpZXdCb3glM0QlMjcwJTIwMCUyMDEwMCUyMDEwMCUyNyUzRSUzQ2NpcmNsZSUyMGN4JTNEJTI3NTAlMjclMjBjeSUzRCUyNzUwJTI3JTIwciUzRCUyNzQwJTI3JTIwZmlsbCUzRCUyNyUyMzRGNDZFNSUyNyUyRiUzRSUzQ3RleHQlMjB4JTNEJTI3NTAlMjclMjB5JTNEJTI3NjUlMjclMjB0ZXh0LWFuY2hvciUzRCUyN21pZGRsZSUyNyUyMGZpbGwlM0QlMjd3aGl0ZSUyNyUyMGZvbnQtc2l6ZSUzRCUyNzUwJTI3JTNFJUYwJTlGJUE3JUEwJTNDJTJGdGV4dCUzRSUzQyUyRnN2ZyUzRSIsInNpemVzIjoiMTkyeDE5MiIsInR5cGUiOiJpbWFnZS9zdmcreG1sIn1dLCJzdGFydF91cmwiOiIuIiwiZGlzcGxheSI6InN0YW5kYWxvbmUiLCJiYWNrZ3JvdW5kX2NvbG9yIjoiI2ZmZmZmZiIsInRoZW1lX2NvbG9yIjoiIzRGNDZFNSJ9">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons via CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        * { -webkit-tap-highlight-color: transparent; }
+        body { overflow-x: hidden; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .animate-spin { animation: spin 1s linear infinite; }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+    <div id="root"></div>
+
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Utility Functions
+        const formatTime = (seconds) => {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        };
+
+        const saveToStorage = (key, data) => {
+            try {
+                localStorage.setItem(key, JSON.stringify(data));
+            } catch (e) {
+                console.error('Storage error:', e);
+            }
+        };
+
+        const loadFromStorage = (key, defaultValue) => {
+            try {
+                const item = localStorage.getItem(key);
+                return item ? JSON.parse(item) : defaultValue;
+            } catch (e) {
+                return defaultValue;
+            }
+        };
+
+        // Icon Components
+        const Icon = ({ name, className = "w-6 h-6" }) => {
+            const icons = {
+                'brain': '🧠',
+                'timer': '⏱️',
+                'target': '🎯',
+                'clock': '🕐',
+                'lightbulb': '💡',
+                'headphones': '🎧',
+                'activity': '📊',
+                'calendar': '📅',
+                'bar-chart': '📈',
+                'settings': '⚙️',
+                'home': '🏠',
+                'check-square': '✅',
+                'play': '▶️',
+                'pause': '⏸️',
+                'rotate-ccw': '↻',
+                'plus': '➕',
+                'trash': '🗑️',
+                'download': '⬇️',
+                'bell': '🔔',
+                'alert-circle': 'ℹ️',
+                'chevron-right': '›',
+                'x': '✕'
+            };
+            return <span className={className} style={{fontSize: '1.5em'}}>{icons[name] || '•'}</span>;
+        };
+
+        // Main App Component
+        const ADHDTimeMastery = () => {
+            const [currentView, setCurrentView] = useState('home');
+            const [notifications, setNotifications] = useState(loadFromStorage('notifications', true));
+            
+            useEffect(() => {
+                if ('Notification' in window && Notification.permission === 'default') {
+                    Notification.requestPermission();
+                }
+                lucide.createIcons();
+            }, []);
+
+            const showNotification = (title, body) => {
+                if (notifications && 'Notification' in window && Notification.permission === 'granted') {
+                    new Notification(title, { body });
+                }
+            };
+
+            const renderView = () => {
+                switch(currentView) {
+                    case 'timer': return <TimeTimer showNotification={showNotification} />;
+                    case 'pomodoro': return <PomodoroTimer showNotification={showNotification} />;
+                    case 'estimation': return <TimeEstimation />;
+                    case 'ifthen': return <IfThenPlans />;
+                    case 'exercises': return <ADHDExercises />;
+                    case 'events': return <EventManager showNotification={showNotification} />;
+                    case 'analytics': return <ProgressAnalytics />;
+                    case 'settings': return <SettingsView notifications={notifications} setNotifications={setNotifications} />;
+                    default: return <HomeView setCurrentView={setCurrentView} />;
+                }
+            };
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
+                    <div className="bg-white shadow-lg sticky top-0 z-50">
+                        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+                            <button onClick={() => setCurrentView('home')} className="flex items-center gap-2">
+                                <Icon name="brain" className="w-8 h-8" />
+                                <span className="font-bold text-xl text-gray-800">ADHD Time Mastery</span>
+                            </button>
+                            <button onClick={() => setCurrentView('settings')} className="p-2 hover:bg-gray-100 rounded-lg">
+                                <Icon name="settings" className="w-6 h-6" />
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="max-w-7xl mx-auto px-4 py-6">
+                        {renderView()}
+                    </div>
+
+                    {currentView !== 'home' && (
+                        <div className="fixed bottom-0 left-0 right-0 bg-white shadow-lg border-t">
+                            <div className="max-w-7xl mx-auto px-2 py-2 flex justify-around">
+                                <NavButton icon="home" label="Home" onClick={() => setCurrentView('home')} active={currentView === 'home'} />
+                                <NavButton icon="timer" label="Timer" onClick={() => setCurrentView('timer')} active={currentView === 'timer'} />
+                                <NavButton icon="target" label="Pomodoro" onClick={() => setCurrentView('pomodoro')} active={currentView === 'pomodoro'} />
+                                <NavButton icon="bar-chart" label="Stats" onClick={() => setCurrentView('analytics')} active={currentView === 'analytics'} />
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const NavButton = ({ icon, label, onClick, active }) => (
+            <button
+                onClick={onClick}
+                className={`flex flex-col items-center gap-1 px-3 py-2 rounded-lg transition-colors ${
+                    active ? 'bg-indigo-100 text-indigo-600' : 'text-gray-600 hover:bg-gray-100'
+                }`}
+            >
+                <Icon name={icon} className="w-5 h-5" />
+                <span className="text-xs font-medium">{label}</span>
+            </button>
+        );
+
+        const HomeView = ({ setCurrentView }) => {
+            const features = [
+                { icon: 'timer', title: 'Visual Time Timer', desc: 'Red disk countdown', view: 'timer', color: 'bg-red-500' },
+                { icon: 'target', title: 'Pomodoro System', desc: '25/5/15 min sessions', view: 'pomodoro', color: 'bg-green-500' },
+                { icon: 'clock', title: 'Time Estimation', desc: '14-day training', view: 'estimation', color: 'bg-blue-500' },
+                { icon: 'lightbulb', title: 'If-Then Plans', desc: '20+ strategies', view: 'ifthen', color: 'bg-yellow-500' },
+                { icon: 'activity', title: 'ADHD Exercises', desc: 'Daily practice', view: 'exercises', color: 'bg-pink-500' },
+                { icon: 'calendar', title: 'Events & Tasks', desc: 'Smart scheduling', view: 'events', color: 'bg-indigo-500' },
+                { icon: 'bar-chart', title: 'Analytics', desc: 'Track progress', view: 'analytics', color: 'bg-teal-500' },
+            ];
+
+            return (
+                <div className="space-y-6 pb-20">
+                    <div className="bg-gradient-to-r from-indigo-600 to-purple-600 rounded-2xl p-6 text-white shadow-xl">
+                        <h1 className="text-3xl font-bold mb-2">Welcome to Time Mastery</h1>
+                        <p className="text-indigo-100 text-lg">Your comprehensive ADHD time management system</p>
+                        <div className="mt-4 flex gap-4">
+                            <div className="bg-white/20 rounded-lg px-4 py-2">
+                                <div className="text-2xl font-bold">{loadFromStorage('totalSessions', 0)}</div>
+                                <div className="text-sm text-indigo-100">Sessions</div>
+                            </div>
+                            <div className="bg-white/20 rounded-lg px-4 py-2">
+                                <div className="text-2xl font-bold">{Math.floor(loadFromStorage('totalMinutes', 0))}</div>
+                                <div className="text-sm text-indigo-100">Minutes</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h2 className="text-xl font-bold text-gray-800 mb-4">Quick Start</h2>
+                        <div className="grid grid-cols-2 gap-4">
+                            <button onClick={() => setCurrentView('timer')} className="bg-white rounded-xl p-4 shadow-lg hover:shadow-xl transition-shadow text-left">
+                                <Icon name="timer" className="w-12 h-12 mb-3" />
+                                <div className="font-bold text-gray-800">Start Timer</div>
+                                <div className="text-sm text-gray-600">Visual countdown</div>
+                            </button>
+                            <button onClick={() => setCurrentView('pomodoro')} className="bg-white rounded-xl p-4 shadow-lg hover:shadow-xl transition-shadow text-left">
+                                <Icon name="target" className="w-12 h-12 mb-3" />
+                                <div className="font-bold text-gray-800">Pomodoro</div>
+                                <div className="text-sm text-gray-600">Focus session</div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h2 className="text-xl font-bold text-gray-800 mb-4">All Features</h2>
+                        <div className="grid gap-4">
+                            {features.map((feature, idx) => (
+                                <button
+                                    key={idx}
+                                    onClick={() => setCurrentView(feature.view)}
+                                    className="bg-white rounded-xl p-4 shadow-lg hover:shadow-xl transition-all hover:scale-[1.02] flex items-center gap-4 text-left"
+                                >
+                                    <div className={`w-12 h-12 ${feature.color} rounded-xl flex items-center justify-center flex-shrink-0`}>
+                                        <Icon name={feature.icon} className="w-6 h-6" />
+                                    </div>
+                                    <div className="flex-1">
+                                        <div className="font-bold text-gray-800">{feature.title}</div>
+                                        <div className="text-sm text-gray-600">{feature.desc}</div>
+                                    </div>
+                                    <Icon name="chevron-right" className="w-5 h-5 text-gray-400" />
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const TimeTimer = ({ showNotification }) => {
+            const [duration, setDuration] = useState(25);
+            const [timeLeft, setTimeLeft] = useState(duration * 60);
+            const [isRunning, setIsRunning] = useState(false);
+            const intervalRef = useRef(null);
+
+            useEffect(() => {
+                setTimeLeft(duration * 60);
+            }, [duration]);
+
+            useEffect(() => {
+                if (isRunning) {
+                    intervalRef.current = setInterval(() => {
+                        setTimeLeft(prev => {
+                            if (prev <= 1) {
+                                setIsRunning(false);
+                                showNotification('⏰ Time\'s Up!', 'Your timer has finished');
+                                return 0;
+                            }
+                            return prev - 1;
+                        });
+                    }, 1000);
+                } else {
+                    if (intervalRef.current) clearInterval(intervalRef.current);
+                }
+                return () => {
+                    if (intervalRef.current) clearInterval(intervalRef.current);
+                };
+            }, [isRunning, showNotification]);
+
+            const progress = (timeLeft / (duration * 60)) * 100;
+
+            return (
+                <div className="max-w-2xl mx-auto space-y-6 pb-20">
+                    <div className="bg-white rounded-2xl p-6 shadow-xl">
+                        <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+                            <Icon name="timer" />
+                            Visual Time Timer
+                        </h2>
+
+                        <div className="relative w-64 h-64 mx-auto mb-8">
+                            <div className="absolute inset-0 rounded-full bg-gray-200"></div>
+                            <div 
+                                className="absolute inset-0 rounded-full bg-red-500 transition-all duration-1000"
+                                style={{
+                                    background: `conic-gradient(#ef4444 ${progress}%, transparent ${progress}%)`
+                                }}
+                            ></div>
+                            <div className="absolute inset-8 rounded-full bg-white flex items-center justify-center">
+                                <div className="text-center">
+                                    <div className="text-5xl font-bold text-gray-800">{formatTime(timeLeft)}</div>
+                                    <div className="text-sm text-gray-600 mt-2">{duration} min total</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {!isRunning && (
+                            <div className="mb-6">
+                                <label className="block text-sm font-medium text-gray-700 mb-2">Duration (minutes)</label>
+                                <div className="flex gap-2 flex-wrap justify-center">
+                                    {[5, 10, 15, 20, 25, 30, 45, 60].map(min => (
+                                        <button
+                                            key={min}
+                                            onClick={() => setDuration(min)}
+                                            className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+                                                duration === min ? 'bg-red-500 text-white' : 'bg-gray-200 text-gray-700'
+                                            }`}
+                                        >
+                                            {min}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="flex gap-3 justify-center">
+                            <button
+                                onClick={() => setIsRunning(!isRunning)}
+                                className={`flex items-center gap-2 px-6 py-3 rounded-xl font-semibold text-white ${
+                                    isRunning ? 'bg-yellow-500' : 'bg-green-500'
+                                }`}
+                            >
+                                <Icon name={isRunning ? 'pause' : 'play'} />
+                                {isRunning ? 'Pause' : 'Start'}
+                            </button>
+                            <button
+                                onClick={() => {
+                                    setIsRunning(false);
+                                    setTimeLeft(duration * 60);
+                                }}
+                                className="flex items-center gap-2 px-6 py-3 rounded-xl font-semibold bg-gray-500 text-white"
+                            >
+                                <Icon name="rotate-ccw" />
+                                Reset
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const PomodoroTimer = ({ showNotification }) => {
+            const [mode, setMode] = useState('focus');
+            const [timeLeft, setTimeLeft] = useState(25 * 60);
+            const [isRunning, setIsRunning] = useState(false);
+            const [sessions, setSessions] = useState(0);
+            const intervalRef = useRef(null);
+
+            const durations = {
+                focus: 25 * 60,
+                shortBreak: 5 * 60,
+                longBreak: 15 * 60
+            };
+
+            useEffect(() => {
+                setTimeLeft(durations[mode]);
+            }, [mode]);
+
+            useEffect(() => {
+                if (isRunning) {
+                    intervalRef.current = setInterval(() => {
+                        setTimeLeft(prev => {
+                            if (prev <= 1) {
+                                setIsRunning(false);
+                                if (mode === 'focus') {
+                                    const newSessions = sessions + 1;
+                                    setSessions(newSessions);
+                                    saveToStorage('totalSessions', loadFromStorage('totalSessions', 0) + 1);
+                                    saveToStorage('totalMinutes', loadFromStorage('totalMinutes', 0) + 25);
+                                    showNotification('🎉 Pomodoro Complete!', newSessions % 4 === 0 ? 'Take a long break!' : 'Take a short break!');
+                                    setMode(newSessions % 4 === 0 ? 'longBreak' : 'shortBreak');
+                                } else {
+                                    showNotification('Break Complete!', 'Ready for another session?');
+                                    setMode('focus');
+                                }
+                                return 0;
+                            }
+                            return prev - 1;
+                        });
+                    }, 1000);
+                } else {
+                    if (intervalRef.current) clearInterval(intervalRef.current);
+                }
+                return () => {
+                    if (intervalRef.current) clearInterval(intervalRef.current);
+                };
+            }, [isRunning, mode, sessions, showNotification]);
+
+            return (
+                <div className="max-w-2xl mx-auto space-y-6 pb-20">
+                    <div className="bg-white rounded-2xl p-6 shadow-xl">
+                        <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+                            <Icon name="target" />
+                            Pomodoro Timer
+                        </h2>
+
+                        <div className="flex gap-2 mb-6">
+                            <button onClick={() => !isRunning && setMode('focus')} className={`flex-1 py-3 rounded-xl font-semibold ${mode === 'focus' ? 'bg-green-500 text-white' : 'bg-gray-200 text-gray-700'}`}>Focus</button>
+                            <button onClick={() => !isRunning && setMode('shortBreak')} className={`flex-1 py-3 rounded-xl font-semibold ${mode === 'shortBreak' ? 'bg-blue-500 text-white' : 'bg-gray-200 text-gray-700'}`}>Short Break</button>
+                            <button onClick={() => !isRunning && setMode('longBreak')} className={`flex-1 py-3 rounded-xl font-semibold ${mode === 'longBreak' ? 'bg-purple-500 text-white' : 'bg-gray-200 text-gray-700'}`}>Long Break</button>
+                        </div>
+
+                        <div className="text-center mb-8">
+                            <div className="text-8xl font-bold text-gray-800 mb-4">{formatTime(timeLeft)}</div>
+                            <div className="text-lg text-gray-600">
+                                {mode === 'focus' ? '🎯 Focus Time' : mode === 'shortBreak' ? '☕ Short Break' : '🌟 Long Break'}
+                            </div>
+                        </div>
+
+                        <div className="mb-6">
+                            <div className="flex justify-between text-sm text-gray-600 mb-2">
+                                <span>Sessions Today: {sessions}</span>
+                                <span>Next: {sessions % 4 === 3 ? 'Long Break' : 'Short Break'}</span>
+                            </div>
+                            <div className="flex gap-1">
+                                {[0, 1, 2, 3].map(i => (
+                                    <div key={i} className={`flex-1 h-2 rounded ${i < (sessions % 4) ? 'bg-green-500' : 'bg-gray-200'}`} />
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="flex gap-3 justify-center">
+                            <button onClick={() => setIsRunning(!isRunning)} className={`flex items-center gap-2 px-6 py-3 rounded-xl font-semibold text-white ${isRunning ? 'bg-yellow-500' : 'bg-green-500'}`}>
+                                <Icon name={isRunning ? 'pause' : 'play'} />
+                                {isRunning ? 'Pause' : 'Start'}
+                            </button>
+                            <button onClick={() => { setIsRunning(false); setTimeLeft(durations[mode]); }} className="flex items-center gap-2 px-6 py-3 rounded-xl font-semibold bg-gray-500 text-white">
+                                <Icon name="rotate-ccw" />
+                                Reset
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const TimeEstimation = () => {
+            const [tasks, setTasks] = useState(loadFromStorage('estimationTasks', []));
+            const [newTask, setNewTask] = useState({ name: '', estimated: '' });
+            const [showForm, setShowForm] = useState(false);
+
+            useEffect(() => {
+                saveToStorage('estimationTasks', tasks);
+            }, [tasks]);
+
+            const addTask = () => {
+                if (newTask.name && newTask.estimated) {
+                    setTasks([...tasks, { ...newTask, id: Date.now(), date: new Date().toISOString() }]);
+                    setNewTask({ name: '', estimated: '' });
+                    setShowForm(false);
+                }
+            };
+
+            return (
+                <div className="max-w-2xl mx-auto space-y-6 pb-20">
+                    <div className="bg-white rounded-2xl p-6 shadow-xl">
+                        <div className="flex items-center justify-between mb-6">
+                            <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
+                                <Icon name="clock" />
+                                Time Estimation
+                            </h2>
+                            <button onClick={() => setShowForm(!showForm)} className="flex items-center gap-2 px-4 py-2 bg-blue-500 text-white rounded-lg">
+                                <Icon name="plus" className="w-4 h-4" />
+                                Add Task
+                            </button>
+                        </div>
+
+                        {showForm && (
+                            <div className="bg-gray-50 rounded-lg p-4 mb-6 space-y-3">
+                                <input type="text" placeholder="Task name" value={newTask.name} onChange={(e) => setNewTask({ ...newTask, name: e.target.value })} className="w-full px-4 py-2 border rounded-lg" />
+                                <input type="number" placeholder="Estimated time (minutes)" value={newTask.estimated} onChange={(e) => setNewTask({ ...newTask, estimated: e.target.value })} className="w-full px-4 py-2 border rounded-lg" />
+                                <div className="flex gap-2">
+                                    <button onClick={addTask} className="flex-1 px-4 py-2 bg-blue-500 text-white rounded-lg">Add Task</button>
+                                    <button onClick={() => setShowForm(false)} className="px-4 py-2 bg-gray-300 text-gray-700 rounded-lg">Cancel</button>
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="space-y-3">
+                            {tasks.length === 0 ? (
+                                <div className="text-center py-8 text-gray-500">
+                                    <Icon name="clock" className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                                    <p>No tasks yet. Add your first task!</p>
+                                </div>
+                            ) : (
+                                tasks.map(task => (
+                                    <div key={task.id} className="bg-gray-50 rounded-lg p-4">
+                                        <div className="font-semibold text-gray-800">{task.name}</div>
+                                        <div className="text-sm text-gray-600">Estimated: {task.estimated} min</div>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const IfThenPlans = () => {
+            const plans = [
+                { id: 1, trigger: "I receive an email", action: "Add to my 2pm email batch time", category: "Email" },
+                { id: 2, trigger: "I think 'I'll do it later'", action: "Do it now or schedule it immediately", category: "Procrastination" },
+                { id: 3, trigger: "Phone rings during focus time", action: "Let it go to voicemail", category: "Interruptions" },
+                { id: 4, trigger: "I feel overwhelmed", action: "Break task into 5-minute chunks", category: "Task Management" },
+                { id: 5, trigger: "I want to check social media", action: "Note the urge, check during break", category: "Distractions" }
+            ];
+
+            return (
+                <div className="max-w-2xl mx-auto space-y-6 pb-20">
+                    <div className="bg-white rounded-2xl p-6 shadow-xl">
+                        <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+                            <Icon name="lightbulb" />
+                            If-Then Plans
+                        </h2>
+
+                        <div className="space-y-3">
+                            {plans.map(plan => (
+                                <div key={plan.id} className="bg-gradient-to-r from-yellow-50 to-orange-50 rounded-lg p-4 border-l-4 border-yellow-500">
+                                    <div className="text-sm font-medium text-yellow-800 mb-1">{plan.category}</div>
+                                    <div className="text-gray-800">
+                                        <span className="font-semibold">IF:</span> {plan.trigger}
+                                    </div>
+                                    <div className="text-gray-800 mt-1">
+                                        <span className="font-semibold">THEN:</span> {plan.action}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const ADHDExercises = () => {
+            const exercises = [
+                { id: 1, title: "5-4-3-2-1 Grounding", duration: "2 min", desc: "Name 5 things you see, 4 hear, 3 feel, 2 smell, 1 taste" },
+                { id: 2, title: "Box Breathing", duration: "3 min", desc: "Breathe in 4, hold 4, out 4, hold 4. Repeat 5 times" },
+                { id: 3, title: "Brain Dump", duration: "5 min", desc: "Write everything on your mind. Don't organize, just dump" },
+                { id: 4, title: "Micro-Movement", duration: "1 min", desc: "20 jumping jacks or quick walk" }
+            ];
+
+            const [completed, setCompleted] = useState(loadFromStorage('completedExercises', []));
+
+            const toggleComplete = (id) => {
+                const today = new Date().toDateString();
+                const key = `${id}-${today}`;
+                const newCompleted = completed.includes(key) ? completed.filter(c => c !== key) : [...completed, key];
+                setCompleted(newCompleted);
+                saveToStorage('completedExercises', newCompleted);
+            };
+
+            return (
+                <div className="max-w-2xl mx-auto space-y-6 pb-20">
+                    <div className="bg-white rounded-2xl p-6 shadow-xl">
+                        <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+                            <Icon name="activity" />
+                            ADHD Exercises
+                        </h2>
+
+                        <div className="space-y-4">
+                            {exercises.map(exercise => (
+                                <div key={exercise.id} className="rounded-lg p-4 border-2 border-gray-200">
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <div className="font-semibold text-gray-800">{exercise.title}</div>
+                                        <span className="text-xs px-2 py-1 bg-gray-200 rounded-full">{exercise.duration}</span>
+                                    </div>
+                                    <div className="text-sm text-gray-600">{exercise.desc}</div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const EventManager = ({ showNotification }) => {
+            const [events, setEvents] = useState(loadFromStorage('events', []));
+
+            return (
+                <div className="max-w-2xl mx-auto space-y-6 pb-20">
+                    <div className="bg-white rounded-2xl p-6 shadow-xl">
+                        <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+                            <Icon name="calendar" />
+                            Events & Tasks
+                        </h2>
+                        <div className="text-center py-8 text-gray-500">
+                            <Icon name="calendar" className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                            <p>Add events to get started</p>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const ProgressAnalytics = () => {
+            const totalSessions = loadFromStorage('totalSessions', 0);
+            const totalMinutes = loadFromStorage('totalMinutes', 0);
+
+            return (
+                <div className="max-w-2xl mx-auto space-y-6 pb-20">
+                    <div className="bg-white rounded-2xl p-6 shadow-xl">
+                        <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+                            <Icon name="bar-chart" />
+                            Analytics
+                        </h2>
+
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="bg-gradient-to-br from-gray-50 to-gray-100 rounded-xl p-4">
+                                <div className="text-3xl font-bold text-gray-800 mb-1">{totalSessions}</div>
+                                <div className="text-sm text-gray-600">Total Sessions</div>
+                            </div>
+                            <div className="bg-gradient-to-br from-gray-50 to-gray-100 rounded-xl p-4">
+                                <div className="text-3xl font-bold text-gray-800 mb-1">{Math.floor(totalMinutes)}</div>
+                                <div className="text-sm text-gray-600">Focus Minutes</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const SettingsView = ({ notifications, setNotifications }) => {
+            const exportData = () => {
+                const data = {
+                    sessions: loadFromStorage('totalSessions', 0),
+                    minutes: loadFromStorage('totalMinutes', 0),
+                    tasks: loadFromStorage('estimationTasks', []),
+                    exercises: loadFromStorage('completedExercises', []),
+                    events: loadFromStorage('events', []),
+                    exportDate: new Date().toISOString()
+                };
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `adhd-time-mastery-backup-${new Date().toISOString().split('T')[0]}.json`;
+                a.click();
+            };
+
+            return (
+                <div className="max-w-2xl mx-auto space-y-6 pb-20">
+                    <div className="bg-white rounded-2xl p-6 shadow-xl">
+                        <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+                            <Icon name="settings" />
+                            Settings
+                        </h2>
+
+                        <div className="space-y-4">
+                            <div className="flex items-center justify-between py-3 border-b">
+                                <div>
+                                    <div className="font-semibold text-gray-800">Push Notifications</div>
+                                    <div className="text-sm text-gray-600">Receive reminders and alerts</div>
+                                </div>
+                                <button
+                                    onClick={() => {
+                                        setNotifications(!notifications);
+                                        saveToStorage('notifications', !notifications);
+                                    }}
+                                    className={`w-12 h-6 rounded-full transition-colors ${notifications ? 'bg-green-500' : 'bg-gray-300'}`}
+                                >
+                                    <div className={`w-5 h-5 bg-white rounded-full transition-transform ${notifications ? 'translate-x-6' : 'translate-x-0.5'}`} />
+                                </button>
+                            </div>
+
+                            <button onClick={exportData} className="w-full flex items-center justify-between p-4 bg-green-50 rounded-lg">
+                                <div className="text-left">
+                                    <div className="font-semibold text-green-900">Export Data</div>
+                                    <div className="text-sm text-green-700">Download backup</div>
+                                </div>
+                                <Icon name="download" className="text-green-600" />
+                            </button>
+                        </div>
+
+                        <div className="mt-6 pt-6 border-t text-center text-sm text-gray-600">
+                            <div className="font-semibold text-gray-800 mb-2">ADHD Time Mastery v1.0</div>
+                            <div className="mb-1">Developed by LIMITLESS Support Co.</div>
+                            <div>For Ile Karamacoski</div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Render App
+        ReactDOM.render(<ADHDTimeMastery />, document.getElementById('root'));
+    </script>
+</body>
+</html>
